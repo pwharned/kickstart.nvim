@@ -734,6 +734,11 @@ require('lazy').setup({
         automatic_installation = false,
         handlers = {
           function(server_name)
+            -- gopls is configured and enabled through Neovim's native LSP API
+            -- in lua/custom/lang/go.lua. Do not start a second legacy client.
+            if server_name == 'gopls' then
+              return
+            end
             local server = servers[server_name] or {}
             -- This handles overriding only values explicitly passed
             -- by the server configuration above. Useful when disabling
