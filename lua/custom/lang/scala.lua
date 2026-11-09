@@ -1,6 +1,20 @@
 local map = vim.keymap.set
 local metals = require 'metals'
 local metals_config = metals.bare_config()
+local default_show_message_request = vim.lsp.handlers['window/showMessageRequest']
+
+local function show_scalafmt_request(params)
+  local actions = params.actions or {}
+  local choices = {}
+  for index, action in ipairs(actions) do
+    choices[index] = string.format('&%d %s', index, action.title)
+  end
+  choices[#choices + 1] = '&0 Cancel'
+
+  local choice = vim.fn.confirm(params.message, table.concat(choices, '\n'), #choices)
+  return actions[choice] or vim.NIL
+end
+
 metals_config.capabilities = require('blink.cmp').get_lsp_capabilities()
 metals_config.settings = {
   superMethodLensesEnabled = true,
@@ -10,6 +24,17 @@ metals_config.settings = {
   excludedPackages = {},
 }
 metals_config.init_options.statusBarProvider = 'off'
+metals_config.handlers = {
+  ['window/showMessageRequest'] = function(err, params, ctx, config)
+    -- Conform can request formatting synchronously during BufWritePre. Metals
+    -- then asks how to handle a missing Scalafmt config, but an asynchronous
+    -- vim.ui.select picker cannot answer while that format request is blocked.
+    if not err and params and params.message and params.message:find('.scalafmt.conf', 1, true) then
+      return show_scalafmt_request(params)
+    end
+    return default_show_message_request(err, params, ctx, config)
+  end,
+}
 metals_config.on_attach = function(client, bufnr)
   metals.setup_dap()
   local opts = { buffer = bufnr }
@@ -22,7 +47,9 @@ metals_config.on_attach = function(client, bufnr)
   map('n', '<leader>cl', vim.lsp.codelens.run, opts)
   map('n', '<leader>sh', vim.lsp.buf.signature_help, opts)
   map('n', '<leader>rn', vim.lsp.buf.rename, opts)
-  map('n', '<leader>f', vim.lsp.buf.format, opts)
+  map('n', '<leader>f', function()
+    vim.lsp.buf.format { async = true }
+  end, opts)
   map('n', '<leader>ca', vim.lsp.buf.code_action, opts)
   map('n', '<leader>ws', metals.hover_worksheet, opts)
   map('n', '<leader>da', vim.diagnostic.setqflist, opts)
