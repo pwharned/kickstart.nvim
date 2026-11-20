@@ -11,7 +11,7 @@ local function show_scalafmt_request(params)
   end
   choices[#choices + 1] = '&0 Cancel'
 
-  local choice = vim.fn.confirm(params.message, table.concat(choices, '\n'), #choices)
+  local choice = vim.fn.confirm(params.message, table.concat(choices, '\n'), 1)
   return actions[choice] or vim.NIL
 end
 

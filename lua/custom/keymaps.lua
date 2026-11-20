@@ -14,7 +14,12 @@ map('n', '<leader>bd', function()
 end, { desc = 'Delete current buffer' })
 map('n', '<leader>dh', vim.lsp.buf.hover, { desc = 'LSP hover' })
 map('n', '<leader>df', function()
-  vim.diagnostic.open_float(nil, { scope = 'line', border = 'rounded', focusable = true })
+  vim.diagnostic.open_float(nil, {
+    scope = 'line',
+    border = 'rounded',
+    focusable = true,
+    anchor_bias = 'below',
+  })
 end, { desc = 'Diagnostic float' })
 map('n', '<leader>dx', function()
   require('dapui').close()
@@ -29,6 +34,7 @@ vim.api.nvim_create_autocmd('CursorHold', {
       focus = false,
       severity = vim.diagnostic.severity.ERROR,
       border = 'rounded',
+      anchor_bias = 'below',
     })
   end,
 })
