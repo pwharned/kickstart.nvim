@@ -40,11 +40,19 @@ local function close_viewer(pdf_name)
   end
 end
 
-local function open_pdf_fullscreen(pdf)
+local size_viewer
+
+local function open_pdf(pdf)
   close_viewer(vim.fs.basename(pdf))
 
   vim.defer_fn(function()
-    vim.fn.jobstart({ 'zathura', '--mode=fullscreen', pdf }, { detach = true })
+    vim.fn.jobstart({ 'zathura', pdf }, {
+      detach = true,
+      env = { GDK_BACKEND = 'x11' },
+    })
+    vim.defer_fn(function()
+      size_viewer(vim.fs.basename(pdf))
+    end, 700)
   end, 200)
 end
 
@@ -54,13 +62,13 @@ local function compile_and_view()
   local pdf = vim.fs.joinpath(state.root, state.name .. '.pdf')
 
   -- A first build may take long enough that a fixed delay is unreliable.
-  -- Open one fullscreen viewer after VimTeX reports success instead.
+  -- Open one correctly sized viewer after VimTeX reports success instead.
   vim.api.nvim_create_autocmd('User', {
     pattern = 'VimtexEventCompileSuccess',
     once = true,
     callback = function()
       if vim.api.nvim_buf_is_valid(buffer) then
-        open_pdf_fullscreen(pdf)
+        open_pdf(pdf)
       end
     end,
   })
@@ -68,7 +76,7 @@ local function compile_and_view()
   compile()
 end
 
-local function size_forward_viewer(pdf_name)
+size_viewer = function(pdf_name)
   local display = vim.fn.systemlist({ 'xdotool', 'getdisplaygeometry' })[1]
   local display_width, display_height = display and display:match '^(%d+)%s+(%d+)$'
   if not display_width or not display_height then
@@ -111,7 +119,7 @@ local function forward_search()
 
   local pdf_name = vim.b.vimtex.name
   vim.defer_fn(function()
-    size_forward_viewer(pdf_name)
+    size_viewer(pdf_name)
   end, 700)
 end
 
