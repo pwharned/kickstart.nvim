@@ -1,4 +1,5 @@
 local M = {}
+local format_namespace = vim.api.nvim_create_namespace 'custom-latex-format'
 
 -- Called from the VimTeX plugin spec. VimTeX reads these values while loading,
 -- so they must be set in lazy.nvim's init callback rather than in setup().
@@ -24,6 +25,7 @@ function M.vimtex_init()
   }
   vim.g.vimtex_syntax_enabled = 1
   vim.g.vimtex_syntax_conceal_disable = 1
+  vim.g.vimtex_format_enabled = 1
 end
 
 local function compile()
@@ -134,15 +136,42 @@ function M.setup()
   })
   vim.lsp.enable 'texlab'
 
+  local latex_group = vim.api.nvim_create_augroup('custom-latex', { clear = true })
+
   vim.api.nvim_create_autocmd('FileType', {
     pattern = { 'tex', 'plaintex' },
-    group = vim.api.nvim_create_augroup('custom-latex', { clear = true }),
+    group = latex_group,
     callback = function(event)
       local options = { buffer = event.buf }
       vim.opt_local.spell = true
       vim.opt_local.spelllang = 'en_us'
       vim.opt_local.wrap = true
       vim.opt_local.linebreak = true
+      vim.opt_local.textwidth = 88
+
+      vim.api.nvim_clear_autocmds {
+        event = 'BufWritePre',
+        group = latex_group,
+        buffer = event.buf,
+      }
+      vim.api.nvim_create_autocmd('BufWritePre', {
+        group = latex_group,
+        buffer = event.buf,
+        desc = 'Wrap LaTeX prose before saving',
+        callback = function()
+          local view = vim.fn.winsaveview()
+          local cursor = vim.api.nvim_win_get_cursor(0)
+          local cursor_mark = vim.api.nvim_buf_set_extmark(event.buf, format_namespace, cursor[1] - 1, cursor[2], {})
+          vim.cmd 'silent keepjumps normal! gggqG'
+          local position = vim.api.nvim_buf_get_extmark_by_id(event.buf, format_namespace, cursor_mark, {})
+          if #position == 2 then
+            view.lnum = position[1] + 1
+            view.col = position[2]
+          end
+          vim.api.nvim_buf_del_extmark(event.buf, format_namespace, cursor_mark)
+          vim.fn.winrestview(view)
+        end,
+      })
 
       vim.keymap.set('n', '<leader>lc', compile, vim.tbl_extend('force', options, { desc = 'LaTeX: compile continuously' }))
       vim.keymap.set('n', '<leader>lv', compile_and_view, vim.tbl_extend('force', options, { desc = 'LaTeX: compile and view PDF' }))
