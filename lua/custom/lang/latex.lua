@@ -68,6 +68,24 @@ local function compile_and_view()
   compile()
 end
 
+local function forward_search()
+  if vim.fn.executable 'xdotool' == 0 then
+    vim.notify('Forward search requires xdotool: sudo dnf install xdotool', vim.log.levels.ERROR)
+    return
+  end
+
+  -- Force only the SyncTeX viewer process through XWayland so VimTeX can use
+  -- xdotool to find, reuse, focus, and position its Zathura window.
+  local previous_backend = vim.env.GDK_BACKEND
+  vim.env.GDK_BACKEND = 'x11'
+  local ok, error_message = pcall(vim.cmd, 'VimtexView')
+  vim.env.GDK_BACKEND = previous_backend
+
+  if not ok then
+    vim.notify(error_message, vim.log.levels.ERROR)
+  end
+end
+
 function M.setup()
   vim.lsp.config('texlab', {
     capabilities = require('blink.cmp').get_lsp_capabilities(),
@@ -91,6 +109,7 @@ function M.setup()
 
       vim.keymap.set('n', '<leader>lc', compile, vim.tbl_extend('force', options, { desc = 'LaTeX: compile continuously' }))
       vim.keymap.set('n', '<leader>lv', compile_and_view, vim.tbl_extend('force', options, { desc = 'LaTeX: compile and view PDF' }))
+      vim.keymap.set('n', '<leader>lf', forward_search, vim.tbl_extend('force', options, { desc = 'LaTeX: forward search in PDF' }))
       vim.keymap.set('n', '<leader>le', '<cmd>VimtexErrors<CR>', vim.tbl_extend('force', options, { desc = 'LaTeX: compilation errors' }))
       vim.keymap.set('n', '<leader>lt', '<cmd>VimtexTocToggle<CR>', vim.tbl_extend('force', options, { desc = 'LaTeX: table of contents' }))
     end,
