@@ -78,7 +78,8 @@ local function compile_and_view()
   compile()
 end
 
-size_viewer = function(pdf_name)
+size_viewer = function(pdf_name, attempt)
+  attempt = attempt or 1
   local display = vim.fn.systemlist({ 'xdotool', 'getdisplaygeometry' })[1]
   local display_width, display_height = display and display:match '^(%d+)%s+(%d+)$'
   if not display_width or not display_height then
@@ -88,6 +89,11 @@ size_viewer = function(pdf_name)
   local windows = vim.fn.systemlist { 'xdotool', 'search', '--name', pdf_name }
   local window = windows[#windows]
   if not window then
+    if attempt < 10 then
+      vim.defer_fn(function()
+        size_viewer(pdf_name, attempt + 1)
+      end, 200)
+    end
     return
   end
 
