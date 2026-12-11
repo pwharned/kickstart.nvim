@@ -68,6 +68,29 @@ local function compile_and_view()
   compile()
 end
 
+local function size_forward_viewer(pdf_name)
+  local display = vim.fn.systemlist({ 'xdotool', 'getdisplaygeometry' })[1]
+  local display_width, display_height = display and display:match '^(%d+)%s+(%d+)$'
+  if not display_width or not display_height then
+    return
+  end
+
+  local windows = vim.fn.systemlist { 'xdotool', 'search', '--name', pdf_name }
+  local window = windows[#windows]
+  if not window then
+    return
+  end
+
+  local width = math.floor(tonumber(display_width) / 3)
+  local height = math.floor(tonumber(display_height) * 0.9)
+  local x = tonumber(display_width) - width
+  local y = math.floor(tonumber(display_height) * 0.05)
+
+  vim.fn.system { 'xdotool', 'windowsize', '--sync', window, tostring(width), tostring(height) }
+  vim.fn.system { 'xdotool', 'windowmove', '--sync', window, tostring(x), tostring(y) }
+  vim.fn.system { 'xdotool', 'windowactivate', '--sync', window }
+end
+
 local function forward_search()
   if vim.fn.executable 'xdotool' == 0 then
     vim.notify('Forward search requires xdotool: sudo dnf install xdotool', vim.log.levels.ERROR)
@@ -83,7 +106,13 @@ local function forward_search()
 
   if not ok then
     vim.notify(error_message, vim.log.levels.ERROR)
+    return
   end
+
+  local pdf_name = vim.b.vimtex.name
+  vim.defer_fn(function()
+    size_forward_viewer(pdf_name)
+  end, 700)
 end
 
 function M.setup()
