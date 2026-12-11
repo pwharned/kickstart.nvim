@@ -10,10 +10,12 @@ function M.vimtex_init()
     vim.g.vimtex_view_general_viewer = 'evince'
   end
   vim.g.vimtex_compiler_method = 'latexmk'
+  vim.g.vimtex_compiler_latexmk_engines = {
+    _ = '-xelatex',
+  }
   vim.g.vimtex_compiler_latexmk = {
     continuous = 1,
     options = {
-      '-pdf',
       '-verbose',
       '-file-line-error',
       '-synctex=1',
