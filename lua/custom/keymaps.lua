@@ -44,3 +44,5 @@ vim.api.nvim_create_autocmd('FocusLost', {
     vim.cmd 'silent! wa'
   end,
 })
+
+map('n', '<leader>qq', '<cmd>qa<CR>', { desc = 'Quit all Neovim windows' })
