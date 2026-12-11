@@ -31,6 +31,17 @@ local function compile()
   vim.cmd 'VimtexCompile'
 end
 
+local function close_current_viewer()
+  local pdf_name = vim.fn.expand '%:t:r' .. '.pdf'
+
+  for _, process in ipairs(vim.fn.systemlist { 'pgrep', '-af', '^zathura' }) do
+    local pid, command = process:match '^(%d+)%s+(.+)$'
+    if pid and command and command:find(pdf_name, 1, true) then
+      vim.uv.kill(tonumber(pid), 15)
+    end
+  end
+end
+
 local function compile_and_view()
   local buffer = vim.api.nvim_get_current_buf()
 
@@ -42,7 +53,14 @@ local function compile_and_view()
     callback = function()
       if vim.api.nvim_buf_is_valid(buffer) then
         vim.api.nvim_buf_call(buffer, function()
-          vim.cmd 'VimtexView'
+          close_current_viewer()
+          vim.defer_fn(function()
+            if vim.api.nvim_buf_is_valid(buffer) then
+              vim.api.nvim_buf_call(buffer, function()
+                vim.cmd 'VimtexView'
+              end)
+            end
+          end, 200)
         end)
       end
     end,
