@@ -13,7 +13,7 @@ return {
     'lervag/vimtex',
     lazy = false,
     init = function()
-      vim.g.vimtex_view_method = 'zathura'
+      require('custom.lang.latex').vimtex_init()
     end,
   },
   { 'Tetralux/odin.vim' },

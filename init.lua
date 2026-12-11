@@ -725,6 +725,7 @@ require('lazy').setup({
         'gopls',
         'goimports',
         'golangci-lint',
+        'texlab',
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
@@ -736,7 +737,7 @@ require('lazy').setup({
           function(server_name)
             -- gopls is configured and enabled through Neovim's native LSP API
             -- in lua/custom/lang/go.lua. Do not start a second legacy client.
-            if server_name == 'gopls' then
+            if server_name == 'gopls' or server_name == 'texlab' then
               return
             end
             local server = servers[server_name] or {}

@@ -1,36 +1,81 @@
-local map = vim.keymap.set
-local function compile_latex()
-  local file = vim.fn.expand '%:p'
-  if not file:match '%.tex$' then
-    vim.notify('Not a .tex file!', vim.log.levels.WARN)
-    return
-  end
-  vim.cmd 'write'
-  local dir = vim.fn.expand '%:p:h'
-  local tex_file = vim.fn.expand '%:t'
-  vim.notify('Compiling LaTeX...', vim.log.levels.INFO)
-  vim.fn.system("cd '" .. dir .. "' && pdflatex '" .. tex_file .. "'")
-  vim.notify('LaTeX compiled', vim.log.levels.INFO)
-end
-local function compile_and_view()
-  local file = vim.fn.expand '%:p'
-  if not file:match '%.tex$' then
-    vim.notify('Not a .tex file!', vim.log.levels.WARN)
-    return
-  end
-  vim.cmd 'write'
-  local dir = vim.fn.expand '%:p:h'
-  local tex_file = vim.fn.expand '%:t'
-  vim.notify('Compiling LaTeX...', vim.log.levels.INFO)
-  local result = vim.fn.system("cd '" .. dir .. "' && xelatex '" .. tex_file .. "'")
-  local pdf = file:gsub('%.tex$', '.pdf')
-  if vim.fn.filereadable(pdf) == 1 then
-    vim.fn.jobstart({ 'zathura', pdf }, { detach = true })
-    vim.notify('Compiled and opened in Zathura', vim.log.levels.INFO)
+local M = {}
+
+-- Called from the VimTeX plugin spec. VimTeX reads these values while loading,
+-- so they must be set in lazy.nvim's init callback rather than in setup().
+function M.vimtex_init()
+  if vim.fn.executable 'zathura' == 1 then
+    vim.g.vimtex_view_method = 'zathura'
   else
-    vim.notify('Compilation failed - check :messages', vim.log.levels.ERROR)
-    print(result)
+    vim.g.vimtex_view_method = 'general'
+    vim.g.vimtex_view_general_viewer = 'evince'
   end
+  vim.g.vimtex_compiler_method = 'latexmk'
+  vim.g.vimtex_compiler_latexmk = {
+    continuous = 1,
+    options = {
+      '-pdf',
+      '-verbose',
+      '-file-line-error',
+      '-synctex=1',
+      '-interaction=nonstopmode',
+    },
+  }
+  vim.g.vimtex_syntax_enabled = 1
+  vim.g.vimtex_syntax_conceal_disable = 1
 end
-map('n', '<leader>lc', compile_latex, { desc = 'Compile LaTeX' })
-map('n', '<A-p>', compile_and_view, { desc = 'Compile and view PDF' })
+
+local function compile()
+  vim.cmd 'write'
+  vim.cmd 'VimtexCompile'
+end
+
+local function compile_and_view()
+  local buffer = vim.api.nvim_get_current_buf()
+
+  -- A first build may take long enough that a fixed delay is unreliable.
+  -- Open the viewer after VimTeX reports success instead.
+  vim.api.nvim_create_autocmd('User', {
+    pattern = 'VimtexEventCompileSuccess',
+    once = true,
+    callback = function()
+      if vim.api.nvim_buf_is_valid(buffer) then
+        vim.api.nvim_buf_call(buffer, function()
+          vim.cmd 'VimtexView'
+        end)
+      end
+    end,
+  })
+
+  compile()
+end
+
+function M.setup()
+  vim.lsp.config('texlab', {
+    capabilities = require('blink.cmp').get_lsp_capabilities(),
+    settings = {
+      texlab = {
+        build = { onSave = false },
+      },
+    },
+  })
+  vim.lsp.enable 'texlab'
+
+  vim.api.nvim_create_autocmd('FileType', {
+    pattern = { 'tex', 'plaintex' },
+    group = vim.api.nvim_create_augroup('custom-latex', { clear = true }),
+    callback = function(event)
+      local options = { buffer = event.buf }
+      vim.opt_local.spell = true
+      vim.opt_local.spelllang = 'en_us'
+      vim.opt_local.wrap = true
+      vim.opt_local.linebreak = true
+
+      vim.keymap.set('n', '<leader>lc', compile, vim.tbl_extend('force', options, { desc = 'LaTeX: compile continuously' }))
+      vim.keymap.set('n', '<leader>lv', compile_and_view, vim.tbl_extend('force', options, { desc = 'LaTeX: compile and view PDF' }))
+      vim.keymap.set('n', '<leader>le', '<cmd>VimtexErrors<CR>', vim.tbl_extend('force', options, { desc = 'LaTeX: compilation errors' }))
+      vim.keymap.set('n', '<leader>lt', '<cmd>VimtexTocToggle<CR>', vim.tbl_extend('force', options, { desc = 'LaTeX: table of contents' }))
+    end,
+  })
+end
+
+return M

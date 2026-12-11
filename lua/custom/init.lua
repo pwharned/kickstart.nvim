@@ -8,5 +8,5 @@ require('custom.lsp').setup()
 require 'custom.lang.go'
 require 'custom.lang.gotmpl'
 require 'custom.lang.scala'
-require 'custom.lang.latex'
+require('custom.lang.latex').setup()
 require('custom.ai').setup()
